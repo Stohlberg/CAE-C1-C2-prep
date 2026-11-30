@@ -32,14 +32,14 @@ export default function Welcome() {
 
       {!hasClaude && (
         <div className="notice">
-          <b>Before you start:</b> add your Claude API key in <a href="#settings">Settings</a> so your essay and spoken answer can be graded. Without it you’ll mark
+          <b>Before you start:</b> add your Claude API key in <a href="#setup">Settings</a> so your essay and spoken answer can be graded. Without it you’ll mark
           them yourself against the official criteria, and your Writing and Speaking estimates will be less precise.
         </div>
       )}
 
       <div className="row">
         <a className="btn" href="#placement">Start the placement test</a>
-        <a className="btn soft" href="#settings">Settings</a>
+        <a className="btn soft" href="#setup">Settings</a>
       </div>
     </div>
   );

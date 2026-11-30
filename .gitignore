@@ -8,3 +8,4 @@ dist
 # Never commit copyrighted book material
 books/
 *.pdf
+dist-preview

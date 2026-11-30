@@ -38,9 +38,9 @@ export default function App() {
     { id: 'practice', label: 'Practice', show: true, icon: 'M5 4h11l3 3v13H5zM8 10h8M8 14h8M8 18h5' },
     { id: 'cards', label: 'Cards', show: true, icon: 'M7 6h12v14H7zM4 4v13' },
     { id: 'results', label: 'My level', show: !!placement, icon: 'M5 20V12M10 20V7M15 20v-9M20 20V4' },
-    { id: 'settings', label: 'Settings', show: true, icon: '' },
+    { id: 'setup', label: 'Settings', show: true, icon: '' },
   ];
-  const tabs = nav.filter((n) => n.show && n.id !== 'settings');
+  const tabs = nav.filter((n) => n.show && n.id !== 'setup');
 
   return (
     <>
@@ -57,7 +57,7 @@ export default function App() {
               </a>
             ))}
           </nav>
-          <a className={`gear ${route === 'settings' ? 'active' : ''}`} href="#settings" aria-label="Settings">
+          <a className={`gear ${route === 'setup' ? 'active' : ''}`} href="#setup" aria-label="Settings">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
           </a>
         </div>
@@ -75,7 +75,7 @@ export default function App() {
         {route === 'placement' && <Placement />}
         {route === 'results' && (placement ? <Results placement={placement} plan={plan} /> : <Welcome />)}
         {route === 'today' && (plan && placement ? <Today plan={plan} placement={placement} /> : <Welcome />)}
-        {route === 'settings' && <SettingsScreen />}
+        {route === 'setup' && <SettingsScreen />}
         {route === 'practice' && <Practice />}
         {route === 'cards' && <Cards />}
       </main>

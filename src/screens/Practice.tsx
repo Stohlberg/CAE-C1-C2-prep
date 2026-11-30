@@ -116,7 +116,7 @@ export default function Practice() {
         <div className="grid-4">{READ_KINDS.map(tile)}</div>
       </section>
       {!settings?.claudeKey && (
-        <p className="small muted">The app comes with a starter set for each part. Add a Claude key in <a href="#settings">Settings</a> for unlimited new sets on varied topics and for checking answers that aren’t in the key.</p>
+        <p className="small muted">The app comes with a starter set for each part. Add a Claude key in <a href="#setup">Settings</a> for unlimited new sets on varied topics and for checking answers that aren’t in the key.</p>
       )}
     </div>
   );
