@@ -1,0 +1,10 @@
+node_modules
+dist
+*.local
+*.log
+.DS_Store
+.vscode/*
+.idea
+# Never commit copyrighted book material
+books/
+*.pdf
