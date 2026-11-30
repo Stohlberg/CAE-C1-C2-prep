@@ -22,8 +22,23 @@ and turns them into a daily session built on spaced retrieval, deliberate practi
   (Samsung TTS, Google TTS, system voices), with a voice picker per speaker.
 - Installable as an app (PWA), works offline after the first visit, data stays in your browser.
 
-Coming next: in-app practice for Use of English, Reading and spaced-repetition cards; Writing practice
-with rewrites; Listening and Speaking practice; full mock exams; importing your own books and audio.
+### Stage 2
+
+- **Practice** for Reading and Use of English in the exam formats: Part 1 multiple-choice cloze, Part 2
+  open cloze, Part 3 word formation, Part 4 key word transformations, Part 5 long-text multiple choice and
+  multiple matching, at C1 and C2. Every answer is explained; Part 1 also explains why the other options
+  are wrong; reading answers highlight the evidence in the text.
+- **New sets with Claude**: generated on varied topics and checked against the exam format (gap count,
+  four options, KWT word limits and key word, quoted evidence) before you see them.
+- **“Is my answer also correct?”**: Claude checks an answer that isn't in the key, examiner-style.
+- **Review cards** with the FSRS spaced-repetition scheduler: a starter deck of C1/C2 collocations,
+  prepositions, phrasal verbs, word formation and grammar patterns, plus a card for every mistake and
+  your own cards. Up to 15 new cards a day.
+- Finished practice and card reviews tick off the matching blocks on the Today screen.
+- Bottom tab bar on phones.
+
+Coming next: Writing practice with feedback and rewrites; Listening and Speaking practice; full mock
+exams; importing your own books and audio.
 
 ## Run it locally
 

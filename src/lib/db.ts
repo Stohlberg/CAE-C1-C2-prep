@@ -1,6 +1,8 @@
 import Dexie, { type Table } from 'dexie';
 import type { ExamId, PaperId } from './exam';
 import type { WritingFeedback, SpeakingFeedback } from './claude';
+import type { PracticeSet, SetKind, Level } from '../data/practice';
+import type { Card } from 'ts-fsrs';
 
 export type VoiceEngine = 'neural' | 'browser';
 export type SttEngine = 'browser' | 'openai';
@@ -60,6 +62,40 @@ export interface DayLog {
   minutes: number;
 }
 
+export interface Attempt {
+  id?: number;
+  setId: string;
+  kind: SetKind;
+  level: Level;
+  at: string; // ISO
+  correct: number;
+  total: number;
+}
+
+export interface StudyCard {
+  id: string;
+  front: string;
+  answers: string[];
+  note: string;
+  tag: string;
+  source: 'seed' | 'mistake' | 'own';
+  createdAt: string;
+  /** Next review time (ms), duplicated from `fsrs.due` for indexing. */
+  due: number;
+  fsrs: Card;
+  /** Date (YYYY-MM-DD) the card was first studied, if it has been. */
+  introduced?: string;
+}
+
+export interface ReviewEntry {
+  id?: number;
+  cardId: string;
+  at: string;
+  date: string;
+  rating: number;
+  wasNew: boolean;
+}
+
 interface KV {
   key: string;
   value: unknown;
@@ -74,9 +110,20 @@ class AppDB extends Dexie {
   kv!: Table<KV, string>;
   days!: Table<DayLog, string>;
   audio!: Table<AudioEntry, string>;
+  sets!: Table<PracticeSet, string>;
+  attempts!: Table<Attempt, number>;
+  cards!: Table<StudyCard, string>;
+  reviews!: Table<ReviewEntry, number>;
   constructor() {
     super('proficio');
     this.version(1).stores({ kv: 'key', days: 'date', audio: 'key' });
+    this.version(2).stores({
+      kv: 'key', days: 'date', audio: 'key',
+      sets: 'id, kind, level, source',
+      attempts: '++id, setId, kind, level, at',
+      cards: 'id, due, source, introduced',
+      reviews: '++id, cardId, date',
+    });
   }
 }
 
@@ -106,7 +153,11 @@ export function todayISO(d = new Date()): string {
 export async function exportData(): Promise<string> {
   const kv = (await db.kv.toArray()).filter((r) => r.key !== 'settings');
   const days = await db.days.toArray();
-  return JSON.stringify({ app: 'proficio', version: 1, exportedAt: new Date().toISOString(), kv, days }, null, 2);
+  const sets = await db.sets.where('source').equals('ai').toArray();
+  const attempts = await db.attempts.toArray();
+  const cards = await db.cards.toArray();
+  const reviews = await db.reviews.toArray();
+  return JSON.stringify({ app: 'proficio', version: 2, exportedAt: new Date().toISOString(), kv, days, sets, attempts, cards, reviews }, null, 2);
 }
 
 export async function importData(json: string): Promise<void> {
@@ -114,19 +165,31 @@ export async function importData(json: string): Promise<void> {
   if (data?.app !== 'proficio' || !Array.isArray(data.kv) || !Array.isArray(data.days)) {
     throw new Error('This file isn’t a Proficio backup.');
   }
-  await db.transaction('rw', db.kv, db.days, async () => {
+  const reviveCard = (c: StudyCard): StudyCard => ({
+    ...c,
+    fsrs: { ...c.fsrs, due: new Date(c.fsrs.due), last_review: c.fsrs.last_review ? new Date(c.fsrs.last_review) : undefined },
+  });
+  await db.transaction('rw', [db.kv, db.days, db.sets, db.attempts, db.cards, db.reviews], async () => {
     for (const r of data.kv as KV[]) if (r.key !== 'settings') await db.kv.put(r);
     await db.days.clear();
     await db.days.bulkPut(data.days as DayLog[]);
+    if (Array.isArray(data.sets)) await db.sets.bulkPut(data.sets as PracticeSet[]);
+    if (Array.isArray(data.attempts)) { await db.attempts.clear(); await db.attempts.bulkPut(data.attempts as Attempt[]); }
+    if (Array.isArray(data.cards)) { await db.cards.clear(); await db.cards.bulkPut((data.cards as StudyCard[]).map(reviveCard)); }
+    if (Array.isArray(data.reviews)) { await db.reviews.clear(); await db.reviews.bulkPut(data.reviews as ReviewEntry[]); }
   });
 }
 
 export async function resetAll(): Promise<void> {
-  await db.transaction('rw', db.kv, db.days, db.audio, async () => {
+  await db.transaction('rw', [db.kv, db.days, db.audio, db.sets, db.attempts, db.cards, db.reviews], async () => {
     const settings = await db.kv.get('settings');
     await db.kv.clear();
     await db.days.clear();
     await db.audio.clear();
+    await db.sets.clear();
+    await db.attempts.clear();
+    await db.cards.clear();
+    await db.reviews.clear();
     if (settings) await db.kv.put(settings);
   });
 }

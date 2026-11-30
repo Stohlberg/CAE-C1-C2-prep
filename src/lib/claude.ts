@@ -74,14 +74,16 @@ function client(apiKey: string) {
   return new Anthropic({ apiKey, dangerouslyAllowBrowser: true, maxRetries: 2 });
 }
 
-async function gradeWith<T>(opts: {
+/** One structured-output request; returns the parsed object or throws a ClaudeError with a readable message. */
+export async function callStructured<T>(opts: {
   apiKey: string;
   model: ClaudeModel;
   system: string;
   user: string;
   schema: z.ZodType<T>;
+  effort?: 'low' | 'medium' | 'high';
 }): Promise<T> {
-  if (!opts.apiKey) throw new ClaudeError('Add your Claude API key in Settings to get graded feedback.');
+  if (!opts.apiKey) throw new ClaudeError('Add your Claude API key in Settings to use this.');
   try {
     const response = await client(opts.apiKey).beta.messages.parse({
       model: opts.model,
@@ -89,11 +91,11 @@ async function gradeWith<T>(opts: {
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
       system: opts.system,
-      output_config: { effort: 'high', format: betaZodOutputFormat(opts.schema) },
+      output_config: { effort: opts.effort ?? 'high', format: betaZodOutputFormat(opts.schema) },
       messages: [{ role: 'user', content: opts.user }],
     });
     if (response.stop_reason === 'refusal') {
-      throw new ClaudeError('Claude declined to grade this text. Try rephrasing or submitting a different answer.');
+      throw new ClaudeError('Claude declined this request. Try again, or with different text.');
     }
     if (!response.parsed_output) throw new ClaudeError('The feedback came back incomplete. Please try again.');
     return response.parsed_output as T;
@@ -109,7 +111,7 @@ async function gradeWith<T>(opts: {
 
 export function gradeWriting(opts: { apiKey: string; model: ClaudeModel; task: string; taskType: string; text: string }) {
   const words = opts.text.trim().split(/\s+/).filter(Boolean).length;
-  return gradeWith({
+  return callStructured({
     ...opts,
     system: WRITING_SYSTEM,
     schema: WritingFeedbackSchema,
@@ -127,7 +129,7 @@ export function gradeSpeaking(opts: {
   const words = opts.transcript.trim().split(/\s+/).filter(Boolean);
   const wpm = opts.seconds > 0 ? Math.round((words.length / opts.seconds) * 60) : 0;
   const fillers = (opts.transcript.toLowerCase().match(/\b(um+|uh+|er+|erm|like|you know|i mean)\b/g) ?? []).length;
-  return gradeWith({
+  return callStructured({
     ...opts,
     system: SPEAKING_SYSTEM,
     schema: SpeakingFeedbackSchema,

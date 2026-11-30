@@ -16,7 +16,7 @@ function streak(days: DayLog[]): number {
   return n;
 }
 
-const AVAILABLE_NOW: SessionBlock['kind'][] = [];
+const START_LINK: Partial<Record<SessionBlock['kind'], string>> = { cards: '#cards', practice: '#practice', reading: '#practice' };
 
 export default function Today({ plan, placement }: { plan: Plan; placement: PlacementResult }) {
   const days = useDays();
@@ -71,16 +71,20 @@ export default function Today({ plan, placement }: { plan: Plan; placement: Plac
                       <span className="title">{b.title}</span> {b.focus && <span className="pill focus">focus</span>}
                       <small>{b.detail}</small>
                     </div>
-                    <span className="t">{b.minutes} min</span>
+                    <div className="stack-sm" style={{ alignItems: 'flex-end', gap: 4 }}>
+                      <span className="t">{b.minutes} min</span>
+                      {START_LINK[b.kind] && !done && <a className="btn soft" style={{ padding: '4px 12px', fontSize: '.8rem' }} href={START_LINK[b.kind]}>Start</a>}
+                    </div>
                   </div>
                 );
               })}
             </div>
           )}
-          {!session.restDay && !session.blocks.some((b) => AVAILABLE_NOW.includes(b.kind)) && (
+          {!session.restDay && session.blocks.some((b) => !START_LINK[b.kind] && b.kind !== 'reflect') && (
             <div className="notice small">
-              In-app practice for these blocks arrives in the next updates (Use of English, Reading and cards first). Until then, do each block with your own
-              books and tick it off here, so your plan keeps track of your hours.
+              Practice for {session.blocks.filter((b) => !START_LINK[b.kind] && b.kind !== 'reflect').map((b) => b.title).join(' and ')} arrives in the next update. Until then, use your
+              own books for {session.blocks.filter((b) => !START_LINK[b.kind] && b.kind !== 'reflect').length > 1 ? 'those blocks' : 'that block'} and tick {session.blocks.filter((b) => !START_LINK[b.kind] && b.kind !== 'reflect').length > 1 ? 'them' : 'it'} off here. Card review, Use of English and Reading
+              blocks tick themselves off when you finish them in the app.
             </div>
           )}
         </section>
