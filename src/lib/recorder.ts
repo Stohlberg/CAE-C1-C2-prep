@@ -1,5 +1,6 @@
 // Microphone recording plus live transcription (browser) or file transcription (OpenAI).
 import type { SttEngine } from './db';
+import { isNative } from './platform';
 
 interface SpeechRecognitionLike extends EventTarget {
   lang: string;
@@ -17,8 +18,47 @@ function recognitionCtor(): (new () => SpeechRecognitionLike) | undefined {
   return (w.SpeechRecognition ?? w.webkitSpeechRecognition) as (new () => SpeechRecognitionLike) | undefined;
 }
 
+/** Free on-device transcription: the phone's speech recognition in the app, the browser's elsewhere. */
 export function browserSttAvailable() {
-  return !!recognitionCtor();
+  return isNative || !!recognitionCtor();
+}
+
+/** Android app: transcribe with the phone's speech recognition (Google or Samsung). Restarts after pauses. */
+async function startNativeRecognition(): Promise<Recording> {
+  const { SpeechRecognition } = await import('@capacitor-community/speech-recognition');
+  const perm = await SpeechRecognition.requestPermissions();
+  if (perm.speechRecognition !== 'granted') throw new Error('Microphone permission was refused. Allow it in your phone’s app settings.');
+  const { available } = await SpeechRecognition.available();
+  if (!available) throw new Error('Speech recognition isn’t available on this phone. Switch transcription to OpenAI in Settings.');
+  const started = performance.now();
+  let committed = '';
+  let current = '';
+  let stopping = false;
+  let listener: ((t: string) => void) | undefined;
+  const text = () => `${committed} ${current}`.trim();
+  const opts = { language: 'en-GB', partialResults: true, popup: false };
+  const h1 = await SpeechRecognition.addListener('partialResults', (d) => {
+    current = d.matches?.[0] ?? current;
+    listener?.(text());
+  });
+  const h2 = await SpeechRecognition.addListener('listeningState', (d) => {
+    if (d.status !== 'stopped') return;
+    committed = text();
+    current = '';
+    if (!stopping) SpeechRecognition.start(opts).catch(() => {});
+  });
+  await SpeechRecognition.start(opts);
+  return {
+    onTranscript: (cb) => { listener = cb; },
+    stop: async () => {
+      stopping = true;
+      await SpeechRecognition.stop().catch(() => {});
+      await new Promise((r) => setTimeout(r, 600));
+      await h1.remove();
+      await h2.remove();
+      return { blob: new Blob([]), transcript: text(), seconds: Math.round((performance.now() - started) / 1000) };
+    },
+  };
 }
 
 export interface Recording {
@@ -27,6 +67,7 @@ export interface Recording {
 }
 
 export async function startRecording(engine: SttEngine): Promise<Recording> {
+  if (isNative && engine === 'browser') return startNativeRecognition();
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser can’t record audio.');
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   const rec = new MediaRecorder(stream);

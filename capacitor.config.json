@@ -1,0 +1,8 @@
+{
+  "appId": "hu.stohlberg.proficio",
+  "appName": "Proficio",
+  "webDir": "dist-native",
+  "plugins": {
+    "SystemBars": { "insetsHandling": "css" }
+  }
+}

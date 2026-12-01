@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { saveSettings, useSettings } from '../lib/store';
 import { exportData, importData, resetAll, type ClaudeModel } from '../lib/db';
-import { loadDeviceVoices, playScript } from '../lib/tts';
+import { loadDeviceVoices, playScript, type DeviceVoice } from '../lib/tts';
+import { isNative } from '../lib/platform';
 import { browserSttAvailable } from '../lib/recorder';
 import { APP_NAME } from '../config';
 
@@ -21,7 +22,7 @@ export default function SettingsScreen() {
   const [claudeKey, setClaudeKey] = useState('');
   const [openaiKey, setOpenaiKey] = useState('');
   const [status, setStatus] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
-  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [voices, setVoices] = useState<DeviceVoice[]>([]);
   const [playing, setPlaying] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const abort = useRef<AbortController | null>(null);
@@ -33,7 +34,7 @@ export default function SettingsScreen() {
     }
   }, [s?.claudeKey, s?.openaiKey]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    loadDeviceVoices().then(setVoices);
+    loadDeviceVoices().then(setVoices).catch(() => setVoices([]));
   }, []);
 
   if (!s) return null;
@@ -143,7 +144,7 @@ export default function SettingsScreen() {
                       <span>{k} speaker</span>
                       <select id={`voice-${k}`} className="input" value={s[key]} onChange={(e) => saveSettings({ [key]: e.target.value })}>
                         <option value="">Automatic</option>
-                        {voices.map((v) => <option key={v.name} value={v.name}>{v.name} ({v.lang})</option>)}
+                        {voices.map((v) => <option key={v.id} value={v.id}>{v.name} ({v.lang})</option>)}
                       </select>
                     </label>
                   );
@@ -160,13 +161,15 @@ export default function SettingsScreen() {
         <div className="opt-row">
           <span>Transcription</span>
           <div className="seg" role="group" aria-label="Transcription engine">
-            <button aria-pressed={s.sttEngine === 'browser'} onClick={() => saveSettings({ sttEngine: 'browser' })}>Browser (free)</button>
+            <button aria-pressed={s.sttEngine === 'browser'} onClick={() => saveSettings({ sttEngine: 'browser' })}>{isNative ? 'Phone (free)' : 'Browser (free)'}</button>
             <button aria-pressed={s.sttEngine === 'openai'} onClick={() => saveSettings({ sttEngine: 'openai' })}>OpenAI</button>
           </div>
         </div>
         <p className="small muted">
           {s.sttEngine === 'browser'
-            ? browserSttAvailable()
+            ? isNative
+              ? 'Uses your phone’s own speech recognition (Google or Samsung). It needs the microphone permission the first time.'
+              : browserSttAvailable()
               ? 'Live transcription by your browser. Works best in Chrome, Edge and Samsung Internet.'
               : 'This browser can’t transcribe speech. Use Chrome or Samsung Internet, or switch to OpenAI.'
             : s.openaiKey

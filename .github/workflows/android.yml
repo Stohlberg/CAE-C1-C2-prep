@@ -1,0 +1,75 @@
+name: Android app
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+      VERSION_NAME: 0.2.${{ github.run_number }}
+      HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Build the web part and copy it into the Android project
+        run: |
+          npx tsc -b
+          NATIVE=1 npx vite build
+          npx cap sync android
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - name: Signed release build
+        if: env.HAS_KEY == 'true'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
+          cd android && ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Proficio-$VERSION_NAME.apk"
+      - name: Test build (no signing key yet)
+        if: env.HAS_KEY != 'true'
+        run: |
+          cd android && ./gradlew --no-daemon assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/Proficio-$VERSION_NAME-test.apk"
+          echo "::warning::No signing key in the repository secrets, so this is a test build. Each test build has a different key: uninstall the previous one before installing it."
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Proficio-${{ env.VERSION_NAME }}
+          path: Proficio-*.apk
+      - name: Publish as a GitHub release
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION_NAME }}
+          target_commitish: ${{ github.sha }}
+          name: Proficio ${{ env.VERSION_NAME }}${{ env.HAS_KEY != 'true' && ' (test build)' || '' }}
+          prerelease: ${{ env.HAS_KEY != 'true' }}
+          make_latest: ${{ env.HAS_KEY == 'true' }}
+          files: Proficio-*.apk
+          body: |
+            Android app built from `${{ github.ref_name }}` at ${{ github.sha }}.
+
+            **Install:** download the APK below on your phone and open it. Android will ask you to allow installs from your browser or file manager the first time.
+            ${{ env.HAS_KEY == 'true' && 'This release is signed with the app''s release key, so it installs over earlier releases and keeps your progress.' || 'This is a test build signed with a temporary key. Uninstall any earlier Proficio test build first; your progress in it will be lost. Signed releases start once the signing secrets are added.' }}

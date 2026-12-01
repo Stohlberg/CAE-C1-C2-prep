@@ -40,6 +40,24 @@ and turns them into a daily session built on spaced retrieval, deliberate practi
 Coming next: Writing practice with feedback and rewrites; Listening and Speaking practice; full mock
 exams; importing your own books and audio.
 
+## Android app
+
+The same app is packaged for Android with [Capacitor](https://capacitorjs.com) (`android/`). In the app,
+Listening's free voices use the phone's own text-to-speech engine (Samsung or Google TTS) and Speaking
+uses the phone's speech recognition; the Android back button moves back through the screens.
+
+The workflow in `.github/workflows/android.yml` builds an APK on every push and publishes it as a
+GitHub release (see the repository's **Releases** page). Open the release on your phone, download the
+APK and install it.
+
+**Signing.** Releases are signed with a private key kept in GitHub Actions secrets, never in the
+repository: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and
+`ANDROID_KEY_PASSWORD` (Settings → Secrets and variables → Actions). Without them the workflow
+publishes test builds signed with a temporary key, which don't install over each other.
+
+Local build (needs the Android SDK and JDK 21): `npm run build:android`, then
+`cd android && ./gradlew assembleDebug`.
+
 ## Run it locally
 
 ```bash

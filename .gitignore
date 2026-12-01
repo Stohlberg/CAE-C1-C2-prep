@@ -9,3 +9,4 @@ dist
 books/
 *.pdf
 dist-preview
+dist-native
