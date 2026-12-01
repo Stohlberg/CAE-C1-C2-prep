@@ -35,7 +35,6 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: android-actions/setup-android@v3
       - name: Signed release build
         if: env.HAS_KEY == 'true'
         env:
